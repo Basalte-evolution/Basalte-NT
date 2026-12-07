@@ -101,7 +101,12 @@ nav.bot button.on .plus{background:var(--accent);color:#06221f;border-color:var(
 
 /* Choix du type */
 .types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-.ty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px 10px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted);line-height:1.15;text-align:center;transition:.12s}
+.tgrp{display:flex;align-items:center;gap:8px;margin:2px 4px 8px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.tgrp::after{content:'';flex:1;height:1px;background:var(--line)}
+.dest{position:absolute;top:6px;right:6px;font-size:9px;font-weight:800;letter-spacing:.5px;padding:2px 5px;border-radius:6px;line-height:1.2}
+.dest.pt{background:rgba(93,217,211,.16);color:var(--accent)}
+.dest.rh{background:rgba(244,114,182,.18);color:#f472b6}
+.ty{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px 10px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted);line-height:1.15;text-align:center;transition:.12s}
 .ty .ic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800}
 .ty.on{border-color:var(--c);color:var(--text);background:color-mix(in srgb,var(--c) 12%,var(--surface))}
 .ic{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
@@ -514,11 +519,18 @@ function renderNew(m) {
   const lockType = !!(F.editNote || F.editTache);
   m.innerHTML = `
     ${editing ? `<div class="editban"><span class="grow">${F.addTo ? 'Ajout à la note de ' + esc(F.emp.name) : 'Modification en cours'}</span><button class="btn ghost" style="padding:4px 6px;color:var(--accent)" data-a="cancelEdit">Annuler</button></div>` : '<h1>Nouvelle note</h1>'}
-    ${lockType ? '' : `<div class="types">${ORDER.filter(k => !F.addTo || !['event', 'tache'].includes(k)).map(k => `<button class="ty${F.type === k ? ' on' : ''}" style="--c:${TYPES[k].c}" data-a="type" data-t="${k}">${ic(k)}${TYPES[k].l}</button>`).join('')}</div>`}
+    ${lockType ? '' : typesHtml()}
     <div class="card" id="fcard">${formHtml()}</div>`;
   const sb = document.createElement('div'); sb.className = 'savebar';
   sb.innerHTML = `<button class="btn pri wide" data-a="save">${editing && !F.addTo ? 'Enregistrer les modifications' : 'Enregistrer la note'}</button>`;
   document.body.appendChild(sb);
+}
+// Choix du type, en deux parties : ce qui part dans PT (heures, planning) et ce qui part dans RH (tâches)
+function typesHtml() {
+  const tile = k => `<button class="ty${F.type === k ? ' on' : ''}" style="--c:${TYPES[k].c}" data-a="type" data-t="${k}"><span class="dest ${k === 'tache' ? 'rh' : 'pt'}">${k === 'tache' ? 'RH' : 'PT'}</span>${ic(k)}${TYPES[k].l}</button>`;
+  const pt = ORDER.filter(k => k !== 'tache' && (!F.addTo || k !== 'event'));
+  return `<div class="tgrp">PT · heures et planning</div><div class="types">${pt.map(tile).join('')}</div>`
+    + (F.addTo ? '' : `<div class="tgrp">RH · tâches</div><div class="types">${tile('tache')}</div>`);
 }
 const fld = (label, html) => `<label class="fl">${label}</label>${html}`;
 const inp = (k, type = 'text', ph = '', extra = '') => `<input class="in" type="${type}" data-f="${k}" value="${esc(F[k])}" placeholder="${esc(ph)}" ${extra}>`;
@@ -832,7 +844,7 @@ function renderMore(m) {
     <h2>Liens</h2>
     <p class="info" style="padding-top:0">Les notes des employés apparaissent dans <b>PT › Récap › Notes</b>. Les tâches apparaissent dans <b>RH › Pense-bête</b>.</p>
     <button class="btn bad wide" data-a="logout" style="margin-top:8px">Se déconnecter de ce téléphone</button>
-    <p class="info" style="text-align:center">Basalte NT · v1.3</p>`;
+    <p class="info" style="text-align:center">Basalte NT · v1.4</p>`;
 }
 function editNameSheet(title, cur, onOk, onDel) {
   sheet(`<h3>${title}</h3><input class="in" id="nm_v" value="${esc(cur)}" style="margin-top:12px" autocomplete="off">
