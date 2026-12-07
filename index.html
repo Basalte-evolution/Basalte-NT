@@ -488,7 +488,9 @@ function goTab(t) {
 function sheet(html, onAct) {
   const el = document.createElement('div'); el.className = 'sh';
   el.innerHTML = `<div class="pn"><div class="grab"></div>${html}</div>`;
+  const t0 = Date.now();
   el.addEventListener('click', e => {
+    if (Date.now() - t0 < 500) return;   // ignore le « clic fantôme » du dernier appui (pavé du code, bouton précédent)
     if (e.target === el) return el.remove();
     const s = e.target.closest('[data-s]'); if (!s) return;
     if (s.dataset.s === 'close') return el.remove();
@@ -727,12 +729,35 @@ function noteCard(n) {
   return `<div class="nc ${done ? 'done' : 'todo'}" style="--c:${noteColor(n)}" data-a="open" data-id="${n.id}">
     <div class="hd"><div class="nm">${esc(noteTitle(n))}</div>${isNew(n, A.shown.notes) ? '<span class="tag new">Nouveau</span>' : ''}${alertTag(d, done)}${done ? '<span class="tag ok">Traité</span>' : ''}</div>
     ${body}
-    <div class="ft"><span class="grow">${esc(n.authorName || '?')} · ${ago(n.createdAt)}${done && n.doneBy ? ` · traité par ${esc(n.doneBy)}` : ''}</span><button class="chk${done ? ' on' : ''}" data-a="done" data-id="${n.id}" aria-label="Traité">✓</button></div></div>`;
+    <div class="ft"><span class="grow">${esc(n.authorName || '?')} · ${ago(n.createdAt)}${done && n.doneBy ? ` · traité par ${esc(n.doneBy)}` : ''}</span><button class="chk" style="color:var(--muted);font-size:15px" data-a="editN" data-id="${n.id}" aria-label="Modifier">✎</button><button class="chk${done ? ' on' : ''}" data-a="done" data-id="${n.id}" aria-label="Traité">✓</button></div></div>`;
 }
 function setDone(id, done) {
   const n = A.notes[id]; if (!n) return;
   return ntUpdate({ [`notes/${id}/status`]: done ? 'done' : 'todo', [`notes/${id}/doneBy`]: done ? A.me.name : null, [`notes/${id}/doneAt`]: done ? Date.now() : null, [`notes/${id}/log/${newId('g')}`]: logE(done ? 'Marqué comme traité' : 'Remis à traiter') })
     .then(() => toast(done ? 'Note traitée' : 'Remise à traiter'));
+}
+/* Modifier une note : ouvert à tous les responsables (chaque modification est signée dans l'historique) */
+function editEventNote(id) {
+  const n = A.notes[id]; if (!n) return;
+  F = blankForm('event'); Object.assign(F, { editNote: id, title: n.title || '', site: n.site || '', date: n.date || '', motif: n.motif || '',
+    lines: lines(n).map(l => ({ id: l.id, emp: { id: l.empId || null, name: l.name }, start: l.start || '', end: l.end || '' })) });
+  if (!F.lines.length) F.lines.push({ id: newId('l'), emp: { id: null, name: '' }, start: '', end: '' });
+  A.tab = 'new'; renderNav(); renderMain(); window.scrollTo(0, 0);
+}
+function editItem(id, iid) {
+  const n = A.notes[id], it = n && (n.items || {})[iid]; if (!it) return;
+  F = blankForm(it.type); Object.assign(F, { editNote: id, editItem: it.id, emp: { id: n.empId || null, name: n.empName || '' }, date: it.date || '', to: it.to || '', backDate: it.backDate || '',
+    start: it.start || '', end: it.end || '', hours: it.hours != null ? String(it.hours) : '', motif: it.motif || '', with: { id: it.withId || null, name: it.withName || '' } });
+  A.tab = 'new'; renderNav(); renderMain(); window.scrollTo(0, 0);
+}
+function editNote(id) {
+  const n = A.notes[id]; if (!n) return;
+  if (n.kind === 'event') return editEventNote(id);
+  const its = items(n);
+  if (its.length === 1) return editItem(id, its[0].id);
+  sheet(`<h3>Modifier quelle demande ?</h3><p class="muted small">${esc(noteTitle(n))}</p>
+    ${its.map(i => `<button class="sum" data-s="${esc(i.id)}">${ic(i.type)}<span class="grow"><b>${TYPES[i.type].l}</b><div class="small muted">${itemText(i).replace(/<[^>]+>/g, '')}</div></span><span class="muted">›</span></button>`).join('')}
+    <div class="acts"><button class="btn ghost wide" data-s="close">Annuler</button></div>`, k => { editItem(id, k); return true; });
 }
 function openNote(id) {
   const n = A.notes[id]; if (!n) return;
@@ -747,24 +772,16 @@ function openNote(id) {
     <div style="margin-top:8px">${body}</div>
     <div class="acts">
       <button class="btn ${done ? '' : 'pri'} wide" data-s="toggle">${done ? 'Remettre à traiter' : '✓ Marquer comme traité'}</button>
-      ${n.kind === 'event' ? '<button class="btn wide" data-s="editEvent">Modifier l’événement</button>' : `<button class="btn wide" data-s="add">+ Ajouter une demande pour ${esc(n.empName || 'cette note')}</button>`}
+      <button class="btn wide" data-s="editNote">✎ Modifier la note</button>
+      ${n.kind === 'event' ? '' : `<button class="btn wide" data-s="add">+ Ajouter une demande pour ${esc(n.empName || 'cette note')}</button>`}
       ${canDelete(n) ? '<button class="btn bad wide" data-s="del">Supprimer la note</button>' : ''}
     </div>
     <h2>Historique</h2>${log.map(l => `<div class="log">${esc(new Date(l.t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · <b>${esc(l.by)}</b> · ${esc(l.txt)}</div>`).join('')}</div>`,
   (k, el) => {
     if (k === 'toggle') { setDone(id, !done); return true; }
     if (k === 'add') { F = blankForm('horaires'); F.addTo = id; F.emp = { id: n.empId || null, name: n.empName || '' }; A.tab = 'new'; renderNav(); renderMain(); return true; }
-    if (k === 'editEvent') {
-      F = blankForm('event'); Object.assign(F, { editNote: id, title: n.title || '', site: n.site || '', date: n.date || '', motif: n.motif || '',
-        lines: lines(n).map(l => ({ id: l.id, emp: { id: l.empId || null, name: l.name }, start: l.start || '', end: l.end || '' })) });
-      A.tab = 'new'; renderNav(); renderMain(); return true;
-    }
-    if (k.startsWith('edit:')) {
-      const it = n.items[k.slice(5)]; if (!it) return;
-      F = blankForm(it.type); Object.assign(F, { editNote: id, editItem: it.id, emp: { id: n.empId || null, name: n.empName || '' }, date: it.date || '', to: it.to || '', backDate: it.backDate || '',
-        start: it.start || '', end: it.end || '', hours: it.hours != null ? String(it.hours) : '', motif: it.motif || '', with: { id: it.withId || null, name: it.withName || '' } });
-      A.tab = 'new'; renderNav(); renderMain(); return true;
-    }
+    if (k === 'editNote') { setTimeout(() => editNote(id), 0); return true; }
+    if (k.startsWith('edit:')) { editItem(id, k.slice(5)); return true; }
     if (k === 'del') {
       ask('Supprimer cette note ?', 'Elle disparaît aussi du Récap de PT. Cette action est définitive.', [{ l: 'Supprimer', cls: 'bad' }, { l: 'Annuler', cls: 'ghost' }])
         .then(r => { if (r === 0) ntUpdate({ [`notes/${id}`]: null }).then(() => toast('Note supprimée')); });
@@ -842,7 +859,7 @@ function renderMore(m) {
     <h2>Liens</h2>
     <p class="info" style="padding-top:0">Les notes des employés apparaissent dans <b>PT › Récap › Notes</b>. Les tâches apparaissent dans <b>RH › Pense-bête</b>.</p>
     <button class="btn bad wide" data-a="logout" style="margin-top:8px">Se déconnecter de ce téléphone</button>
-    <p class="info" style="text-align:center">Basalte NT · v1.5</p>`;
+    <p class="info" style="text-align:center">Basalte NT · v1.6</p>`;
 }
 function editNameSheet(title, cur, onOk, onDel) {
   sheet(`<h3>${title}</h3><input class="in" id="nm_v" value="${esc(cur)}" style="margin-top:12px" autocomplete="off">
@@ -899,6 +916,7 @@ const ACT = {
   month: d => { const x = pdate(A.month + '-01'); x.setMonth(x.getMonth() + +d.n); A.month = dstr(x).slice(0, 7); renderMain(); },
   open: d => openNote(d.id),
   done: d => { const n = A.notes[d.id]; if (n) setDone(d.id, n.status !== 'done'); },
+  editN: d => editNote(d.id),
   openT: d => openTache(d.id),
   doneT: d => { const t = A.taches.find(x => x.id === d.id); if (t) setDoneT(d.id, !t.done); },
   myName: () => askName(false),
