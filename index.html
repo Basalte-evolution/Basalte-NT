@@ -585,7 +585,7 @@ const tkindSeg = () => `<label class="fl">Type de tâche RH</label><div class="s
 function todoChooser() {
   const ls = A.taches.filter(t => t.type === 'todolist').sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || tCreated(b) - tCreated(a));
   return `<label class="fl">Mes todolists</label><div class="lst">${ls.map(t => { const it = tItems(t), nd = it.filter(x => x.done).length;
-    return `<button data-a="openT" data-id="${esc(t.id)}" style="${t.done ? 'opacity:.55' : ''}"><span class="grow">☑ ${esc(t.title || 'Todolist')}<div class="tiny muted">${nd}/${it.length} faites${t.deadline ? ' · ' + tPeriod(t) : ''}</div></span><span class="muted">Ouvrir ›</span></button>`; }).join('')}
+    return `<button data-a="openT" data-id="${esc(t.id)}" style="${t.done ? 'opacity:.55' : ''}"><span class="grow">✓ ${esc(t.title || 'Todolist')}<div class="tiny muted">${nd}/${it.length} faites${t.deadline ? ' · ' + tPeriod(t) : ''}</div></span><span class="muted">Ouvrir ›</span></button>`; }).join('')}
     <button data-a="newTodo" style="color:var(--accent);font-weight:700">+ Nouvelle todolist</button></div>
     <p class="info">Ouvre une liste pour cocher, ajouter ou modifier des tâches. Elle apparaît aussi dans RH › Pense-bête.</p>`;
 }
@@ -863,7 +863,7 @@ const todoMut = (id, fn) => rhTx(arr => arr.map(t => t.id === id ? tSync(fn({ ..
 function openTodo(id) {
   const t = A.taches.find(x => x.id === id); if (!t) return;
   const it = tItems(t), nd = it.filter(x => x.done).length, own = norm(t.emetteur) === norm(A.me.name) || A.me.admin, today_ = today();
-  sheet(`<div class="row"><h3 class="grow">☑ ${esc(t.title || 'Todolist')}</h3><span class="tag">${nd}/${it.length}</span></div>
+  sheet(`<div class="row"><h3 class="grow">✓ ${esc(t.title || 'Todolist')}</h3><span class="tag">${nd}/${it.length}</span></div>
     <div class="muted small">${esc(t.emetteur || '?')} · créée le ${fmtD(t.date)}</div>
     <div class="lst" style="margin-top:12px">${it.map(x => `<button data-s="edit:${esc(x.id)}" style="align-items:flex-start;gap:12px"><span class="chk${x.done ? ' on' : ''}" data-s="tog:${esc(x.id)}">✓</span>
       <span class="grow" style="text-align:left;${x.done ? 'opacity:.5' : ''}"><b style="${x.done ? 'text-decoration:line-through' : ''}">${esc(x.text)}</b>${x.desc ? `<div class="tiny muted" style="white-space:pre-wrap">${esc(x.desc)}</div>` : ''}
