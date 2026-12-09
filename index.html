@@ -46,6 +46,10 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 
 /* ── Écrans plein cadre (connexion, code) ── */
 .full{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) 24px calc(var(--sb) + 24px)}
+#login.full{overflow-y:auto}
+#login.kb{justify-content:flex-start;padding-top:calc(var(--st) + 12px)}
+#login.kb .brand img{width:84px;height:auto}
+#login.kb .info{display:none}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .brand img{height:22px}
 .brand b{font-size:26px;font-weight:800;letter-spacing:.5px}
@@ -223,6 +227,11 @@ nav.bot button.on .plus{background:var(--accent);color:#06221f;border-color:var(
 
 <div id="app" class="hide"></div>
 
+<script>
+(function(){var L=document.getElementById("login");if(!L)return;function on(){L.classList.add("kb");setTimeout(function(){try{window.scrollTo(0,0);L.scrollTop=0;}catch(x){}},150);}
+L.addEventListener("focusin",function(e){if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))on();});
+L.addEventListener("focusout",function(){setTimeout(function(){if(!L.contains(document.activeElement))L.classList.remove("kb");},200);});})();
+</script>
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════
